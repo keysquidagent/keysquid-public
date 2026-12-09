@@ -1,0 +1,15 @@
+{
+  "name": "keysquid-mcp",
+  "version": "0.2.0",
+  "description": "Keysquid MCP server: let Claude, Cursor, Copilot and other AI apps work with your API keys without ever seeing them.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "keysquid-mcp": "keysquid-mcp.mjs"
+  },
+  "files": ["keysquid-mcp.mjs", "README.md"],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": ["mcp", "secrets", "keysquid", "model-context-protocol"]
+}

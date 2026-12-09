@@ -1,0 +1,13 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.keysquid/keysquid",
+  "title": "Keysquid",
+  "description": "Rotate, revoke and audit API keys from your AI. It sees key names, never secret values.",
+  "version": "1.0.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://keysquid.com/mcp"
+    }
+  ]
+}

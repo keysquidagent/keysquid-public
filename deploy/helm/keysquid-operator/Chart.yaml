@@ -1,0 +1,11 @@
+apiVersion: v2
+name: keysquid-operator
+description: Syncs Keysquid secrets (via your Keysquid agent) into Kubernetes Secrets and rolls workloads on change.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.25.0-0"
+home: https://keysquid.com
+sources:
+  - https://github.com/keysquid/keysquid
+keywords: [secrets, operator, keysquid]

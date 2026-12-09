@@ -1,0 +1,78 @@
+# Least privilege for keysquid-operator (cluster-wide install).
+# For a namespace-scoped install, use the Helm chart with watchNamespaces: it renders Roles instead.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: keysquid
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: keysquid-operator
+  namespace: keysquid
+automountServiceAccountToken: true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: keysquid-operator
+rules:
+  # Watch KeysquidSecrets and report status. No create/delete: users own the CRs.
+  - apiGroups: [secrets.keysquid.com]
+    resources: [keysquidsecrets]
+    verbs: [get, list, watch]
+  - apiGroups: [secrets.keysquid.com]
+    resources: [keysquidsecrets/status]
+    verbs: [get, patch]
+  # Managed Secrets + universal-auth credentials, fetched by name only: no list/watch, so the operator
+  # can't enumerate Secrets. No delete: owner references let the garbage collector remove them.
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get, create, update]
+  # Kubernetes auth: mint short-lived, audience-bound tokens for the CR namespace's service account.
+  - apiGroups: [""]
+    resources: [serviceaccounts/token]
+    verbs: [create]
+  # rolloutRestart: patch the pod template annotation only (the operator never reads workloads).
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, daemonsets]
+    verbs: [patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: keysquid-operator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: keysquid-operator
+subjects:
+  - kind: ServiceAccount
+    name: keysquid-operator
+    namespace: keysquid
+---
+# Let namespace admins/editors manage KeysquidSecrets (aggregated into the built-in roles).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: keysquidsecrets-edit
+  labels:
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+    rbac.authorization.k8s.io/aggregate-to-edit: "true"
+rules:
+  - apiGroups: [secrets.keysquid.com]
+    resources: [keysquidsecrets]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: keysquidsecrets-view
+  labels:
+    rbac.authorization.k8s.io/aggregate-to-view: "true"
+rules:
+  - apiGroups: [secrets.keysquid.com]
+    resources: [keysquidsecrets]
+    verbs: [get, list, watch]

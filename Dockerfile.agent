@@ -1,0 +1,37 @@
+# Keysquid agent: runs in YOUR infrastructure and holds the only key that can
+# open your credentials. Outbound HTTPS only; the optional key gateway is the
+# only port it ever listens on.
+#
+#   docker build -f Dockerfile.agent -t keysquid-agent .
+#   docker run -d --name keysquid-agent --restart unless-stopped --read-only --cap-drop ALL \
+#     --security-opt no-new-privileges -e KEYSQUID_AGENT_TOKEN=kwa_… -v keysquid-agent:/data keysquid-agent
+#
+# Released images are signed (Sigstore cosign, keyless) and carry SLSA build
+# provenance and an SBOM. Verify before you run one:
+#   cosign verify ghcr.io/keysquidagent/agent:<version> \
+#     --certificate-identity-regexp '^https://github.com/keysquidagent/keysquid/.github/workflows/agent-release.yml@refs/tags/agent-v' \
+#     --certificate-oidc-issuer https://token.actions.githubusercontent.com
+#   gh attestation verify oci://ghcr.io/keysquidagent/agent:<version> --owner keysquidagent
+
+FROM node:22-bookworm-slim AS build
+WORKDIR /src
+COPY package.json package-lock.json ./
+# No install scripts: dependencies can't run code at build time.
+RUN npm ci --ignore-scripts
+COPY tsconfig.json ./
+COPY src ./src
+COPY agent ./agent
+RUN npm run build:agent && mkdir -p /out/data
+
+# Distroless: no shell, no package manager, nothing to live off the land with.
+FROM gcr.io/distroless/nodejs22-debian12:nonroot
+LABEL org.opencontainers.image.title="keysquid-agent" \
+      org.opencontainers.image.description="Rotates, revokes and limits third-party API keys from inside your infrastructure" \
+      org.opencontainers.image.source="https://github.com/keysquidagent/keysquid" \
+      org.opencontainers.image.licenses="MIT"
+ENV NODE_ENV=production KEYSQUID_KEY_FILE=/data/agent.key NODE_OPTIONS="--disallow-code-generation-from-strings"
+COPY --from=build --chown=65532:65532 /out/data /data
+COPY --from=build /src/dist/agent/keysquid-agent.mjs /app/keysquid-agent.mjs
+USER 65532:65532
+VOLUME ["/data"]
+CMD ["/app/keysquid-agent.mjs"]

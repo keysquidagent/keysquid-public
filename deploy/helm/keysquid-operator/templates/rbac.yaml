@@ -1,0 +1,83 @@
+{{- if .Values.rbac.create }}
+{{- if not .Values.watchNamespaces }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "keysquid-operator.fullname" . }}
+  labels:
+    {{- include "keysquid-operator.labels" . | nindent 4 }}
+rules:
+  {{- include "keysquid-operator.rules" . | nindent 2 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "keysquid-operator.fullname" . }}
+  labels:
+    {{- include "keysquid-operator.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "keysquid-operator.fullname" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "keysquid-operator.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- else }}
+{{- range $ns := .Values.watchNamespaces }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "keysquid-operator.fullname" $ }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "keysquid-operator.labels" $ | nindent 4 }}
+rules:
+  {{- include "keysquid-operator.rules" $ | nindent 2 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "keysquid-operator.fullname" $ }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "keysquid-operator.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "keysquid-operator.fullname" $ }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "keysquid-operator.serviceAccountName" $ }}
+    namespace: {{ $.Release.Namespace }}
+{{- end }}
+{{- end }}
+{{- if .Values.rbac.aggregateToDefaultRoles }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "keysquid-operator.fullname" . }}-edit
+  labels:
+    {{- include "keysquid-operator.labels" . | nindent 4 }}
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+    rbac.authorization.k8s.io/aggregate-to-edit: "true"
+rules:
+  - apiGroups: [secrets.keysquid.com]
+    resources: [keysquidsecrets]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "keysquid-operator.fullname" . }}-view
+  labels:
+    {{- include "keysquid-operator.labels" . | nindent 4 }}
+    rbac.authorization.k8s.io/aggregate-to-view: "true"
+rules:
+  - apiGroups: [secrets.keysquid.com]
+    resources: [keysquidsecrets]
+    verbs: [get, list, watch]
+{{- end }}
+{{- end }}

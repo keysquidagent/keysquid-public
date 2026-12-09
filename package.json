@@ -1,0 +1,51 @@
+{
+  "name": "keysquid-core",
+  "private": true,
+  "type": "module",
+  "license": "SEE LICENSE IN README.md",
+  "scripts": {
+    "build:agent": "esbuild agent/index.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/agent/keysquid-agent.mjs --alias:@=./src --external:cpu-features --external:*.node --banner:js=\"import { createRequire } from 'module'; import { fileURLToPath as __r8f } from 'url'; import { dirname as __r8d } from 'path'; const require = createRequire(import.meta.url); const __filename = __r8f(import.meta.url); const __dirname = __r8d(__filename);\" --legal-comments=none --minify-syntax",
+    "build:cli": "esbuild cli/index.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/cli/keysquid.mjs --alias:@=./src --banner:js='#!/usr/bin/env node' --legal-comments=none --minify-syntax",
+    "build:mcp": "esbuild mcp/index.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/mcp/keysquid-mcp.mjs --alias:@=./src --banner:js='#!/usr/bin/env node' --legal-comments=none --minify-syntax",
+    "build:extension": "node scripts/build-extension.mjs",
+    "agent": "tsx agent/index.ts",
+    "cli": "tsx cli/index.ts",
+    "mcp": "tsx mcp/index.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aws-sdk/client-iam": "^3.1155.0",
+    "@aws-sdk/client-kms": "^3.1155.0",
+    "@aws-sdk/client-secrets-manager": "^3.1155.0",
+    "@aws-sdk/client-sts": "^3.1155.0",
+    "@noble/curves": "^2.4.0",
+    "@noble/post-quantum": "^0.7.1",
+    "@peculiar/x509": "^3.1.0",
+    "drizzle-orm": "^0.45.4",
+    "ioredis": "^6.0.0",
+    "ldapts": "^9.2.0",
+    "libsodium-wrappers": "^0.8.4",
+    "mongodb": "^7.8.0",
+    "mssql": "^12.7.13",
+    "mysql2": "^3.24.6",
+    "oracledb": "^26.0.0",
+    "otpauth": "^9.5.2",
+    "postgres": "^3.4.9",
+    "ssh2": "^1.17.0",
+    "undici": "^8.12.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "vitest": "^5.0.5",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
+    "tsx": "^4.23.15",
+    "@types/node": "^26.6.5",
+    "@types/libsodium-wrappers": "^0.7.14",
+    "@types/mssql": "^12.3.0",
+    "@types/oracledb": "^26.0.1",
+    "@types/ssh2": "^1.15.6",
+    "geist": "^1.8.2"
+  }
+}

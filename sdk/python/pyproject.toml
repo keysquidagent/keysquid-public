@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "keysquid"
+version = "0.1.0"
+description = "Python SDK for Keysquid's secrets manager: read and write secrets through your Keysquid agent."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+dependencies = []
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Topic :: Security",
+]
+
+[tool.setuptools]
+packages = ["keysquid"]
+
+[tool.setuptools.package-data]
+keysquid = ["py.typed"]

@@ -1,0 +1,26 @@
+The Keysquid agent is running as StatefulSet {{ include "keysquid-agent.fullname" . }} in {{ .Release.Namespace }}.
+{{- if .Values.api.enabled }}
+
+Secrets API (ClusterIP only):
+  {{ if .Values.api.tlsSecret }}https{{ else }}http{{ end }}://{{ include "keysquid-agent.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.api.service.port }}
+{{- if .Values.networkPolicy.enabled }}
+Only pods matching networkPolicy.ingressFrom may connect (default: label keysquid-client=true in this namespace).
+{{- end }}
+{{- if not .Values.api.tlsSecret }}
+
+WARNING: the API is plain HTTP inside the cluster. Set api.tlsSecret (e.g. from cert-manager) to serve HTTPS.
+{{- end }}
+{{- end }}
+{{- if not .Values.keyWrap }}
+
+WARNING: keyWrap is not set, so the agent's private key is stored in plaintext on the volume.
+Set keyWrap (aws-kms:/gcp-kms:/azure-kv:/vault-transit:) and give the service account access to that key only.
+{{- end }}
+{{- if not .Values.persistence.enabled }}
+
+WARNING: persistence is disabled. Unless KEYSQUID_PRIVATE_KEY is in {{ .Values.existingSecret }}, a restart generates a new key.
+{{- end }}
+{{- if not .Values.approvers }}
+
+NOTE: approvers is empty, so the agent trusts what Keysquid's servers ask for. Add passkeys from Keysquid → Agent.
+{{- end }}

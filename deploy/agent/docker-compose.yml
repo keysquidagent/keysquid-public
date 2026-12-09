@@ -1,0 +1,37 @@
+# Hardened Keysquid agent. Copy, fill in the env file, `docker compose up -d`.
+#
+# What this locks down:
+#  - read-only root filesystem, no Linux capabilities, no privilege escalation
+#  - runs as an unprivileged user in a distroless image (no shell)
+#  - private key wrapped by your KMS (KEYSQUID_KEY_WRAP): the volume alone is useless
+#  - passkey approvals (KEYSQUID_APPROVERS), destination allowlist (KEYSQUID_ALLOW)
+#  - the key gateway is reachable only on the internal network, never published
+services:
+  keysquid-agent:
+    image: ghcr.io/keysquidagent/agent:0.5.1@sha256:7c40a65525bca81daaf9025cc1f145244f2d2acee1d0cb2b7d7364bcca4014b2   # pin a version you verified with cosign, ideally by @sha256 digest
+    restart: unless-stopped
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=16m,noexec,nosuid"]
+    mem_limit: 256m
+    pids_limit: 128
+    env_file: keysquid-agent.env          # chmod 600; never commit it
+    environment:
+      KEYSQUID_GATEWAY_HOST: 0.0.0.0       # inside the container; only the internal network can reach it
+      KEYSQUID_GATEWAY_FILE: /config/gateway.json
+    volumes:
+      - keysquid-agent-data:/data
+      - ./gateway.json:/config/gateway.json:ro
+    networks: [apps]
+    # No `ports:`. Apps on the `apps` network call http://keysquid-agent:8787/<route>/…
+    ulimits:
+      core: 0                          # no core dumps (they would contain key material)
+
+networks:
+  apps:
+    internal: false                    # the agent needs outbound HTTPS to providers and Keysquid
+
+volumes:
+  keysquid-agent-data:

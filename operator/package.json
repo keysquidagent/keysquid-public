@@ -1,0 +1,13 @@
+{
+  "name": "@keysquid/operator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kubernetes operator that syncs Keysquid secrets into Kubernetes Secrets.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "vitest run --config vitest.config.ts"
+  },
+  "dependencies": {}
+}

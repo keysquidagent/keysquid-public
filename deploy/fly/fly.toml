@@ -1,0 +1,25 @@
+# Keysquid agent on Fly.io. The one-line `fly launch` shown in Keysquid does the
+# same; use this file with `fly deploy` if you prefer a checked-in config:
+#   fly apps create keysquid-agent-<name>
+#   fly volumes create data --size 1 -a keysquid-agent-<name>
+#   fly secrets set KEYSQUID_ENROLL=<setup code> -a keysquid-agent-<name>
+#   fly deploy -c deploy/fly/fly.toml -a keysquid-agent-<name>
+app = "keysquid-agent"
+primary_region = "ams"
+
+[build]
+  image = "ghcr.io/keysquidagent/agent:0.5.1@sha256:7c40a65525bca81daaf9025cc1f145244f2d2acee1d0cb2b7d7364bcca4014b2"
+
+[env]
+  KEYSQUID_URL = "https://keysquid.com"
+
+# The agent's key lives here. Without a volume it generates a new key on every
+# restart and stops with "Fingerprint mismatch".
+[mounts]
+  source = "data"
+  destination = "/data"
+
+# A worker: outbound HTTPS only, no public service.
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

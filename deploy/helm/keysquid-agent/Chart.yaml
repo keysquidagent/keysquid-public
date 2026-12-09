@@ -1,0 +1,11 @@
+apiVersion: v2
+name: keysquid-agent
+description: The Keysquid agent, the customer-hosted component that holds the key, rotates credentials and serves the secrets API.
+type: application
+version: 0.1.0
+appVersion: "0.5.1"
+kubeVersion: ">=1.25.0-0"
+home: https://keysquid.com
+sources:
+  - https://github.com/keysquidagent/keysquid
+keywords: [secrets, rotation, keysquid]

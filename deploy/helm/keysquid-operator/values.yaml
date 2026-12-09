@@ -1,0 +1,76 @@
+image:
+  repository: ghcr.io/keysquid/operator
+  tag: ""            # defaults to .Chart.AppVersion
+  digest: ""         # sha256:... (preferred; takes precedence over tag)
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# -- Namespaces to watch. Empty = cluster-wide (ClusterRole). Non-empty = a Role + RoleBinding per namespace.
+watchNamespaces: []
+
+config:
+  # -- Audience of the service-account tokens the operator mints for Kubernetes auth. Set the Keysquid identity's
+  # allowedAudience to the same value. Never use the API server's audience.
+  tokenAudience: keysquid
+  tokenTtlSeconds: 600
+  # -- Let KeysquidSecrets read credentials / write Secrets in other namespaces. Breaks namespace isolation.
+  allowCrossNamespace: false
+  # -- URL prefixes spec.agentUrl must start with, e.g. ["https://keysquid-agent.keysquid.svc:8787"]. Empty = any.
+  allowedAgentUrls: []
+  defaultResyncSeconds: 60
+  concurrency: 4
+  logLevel: info
+
+# -- Trust a private CA for the agent: name of a ConfigMap with a `ca.crt` key (sets NODE_EXTRA_CA_CERTS).
+agentCaConfigMap: ""
+
+rbac:
+  create: true
+  # -- Aggregate KeysquidSecret permissions into the built-in admin/edit/view roles.
+  aggregateToDefaultRoles: true
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podLabels:
+  # Lets the agent chart's default NetworkPolicy admit the operator (same namespace).
+  keysquid-client: "true"
+podAnnotations: {}
+
+healthPort: 8081
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    memory: 192Mi
+
+networkPolicy:
+  # -- Egress: DNS, the Kubernetes API, and the agent. Ingress: none (health probes come from the kubelet).
+  enabled: false
+  # -- Peers allowed for agent traffic (list of NetworkPolicyPeer); port below.
+  agentTo: []
+  agentPort: 8787
+  # -- The API server's port as seen from pods (often 443 or 6443).
+  apiServerPorts: [443, 6443]
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+priorityClassName: ""

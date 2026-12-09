@@ -1,0 +1,168 @@
+{{- if not .Values.existingSecret }}
+{{- fail "existingSecret is required: the name of a Secret holding KEYSQUID_AGENT_TOKEN (and any other sensitive env)" }}
+{{- end }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "keysquid-agent.fullname" . }}
+  labels:
+    {{- include "keysquid-agent.labels" . | nindent 4 }}
+spec:
+  # The agent holds per-instance state on /data: exactly one replica.
+  replicas: 1
+  serviceName: {{ include "keysquid-agent.fullname" . }}-headless
+  selector:
+    matchLabels:
+      {{- include "keysquid-agent.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "keysquid-agent.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "keysquid-agent.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: agent
+          image: {{ include "keysquid-agent.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.existingSecret }}
+          env:
+            - { name: KEYSQUID_URL, value: {{ .Values.controlPlaneUrl | quote }} }
+            - { name: KEYSQUID_KEY_FILE, value: /data/agent.key }
+            - { name: KEYSQUID_HEALTH_PORT, value: {{ .Values.health.port | quote }} }
+            - { name: KEYSQUID_HEALTH_HOST, value: "0.0.0.0" }
+            {{- if .Values.api.enabled }}
+            - { name: KEYSQUID_API_HOST, value: "0.0.0.0" }
+            - { name: KEYSQUID_API_PORT, value: {{ .Values.api.port | quote }} }
+            {{- if .Values.api.trustProxy }}
+            - { name: KEYSQUID_TRUST_PROXY, value: "1" }
+            {{- end }}
+            {{- if .Values.api.tlsSecret }}
+            - { name: KEYSQUID_API_TLS_CERT, value: /etc/keysquid/tls/tls.crt }
+            - { name: KEYSQUID_API_TLS_KEY, value: /etc/keysquid/tls/tls.key }
+            {{- end }}
+            {{- else }}
+            - { name: KEYSQUID_API, value: "off" }
+            {{- end }}
+            {{- with .Values.keyWrap }}
+            - { name: KEYSQUID_KEY_WRAP, value: {{ . | quote }} }
+            {{- end }}
+            {{- with .Values.approvers }}
+            - { name: KEYSQUID_APPROVERS, value: {{ join "," . | quote }} }
+            {{- end }}
+            {{- with .Values.allowlist }}
+            - { name: KEYSQUID_ALLOW, value: {{ join "," . | quote }} }
+            {{- end }}
+            {{- with .Values.gatewayConfigSecret }}
+            - { name: KEYSQUID_GATEWAY_FILE, value: /etc/keysquid/gateway/gateway.json }
+            {{- end }}
+            {{- with .Values.circuitBreaker }}
+            {{- if hasKey . "maxCreatesPerHour" }}
+            - { name: KEYSQUID_MAX_CREATES_PER_HOUR, value: {{ .maxCreatesPerHour | quote }} }
+            {{- end }}
+            {{- if hasKey . "maxRevokesPerHour" }}
+            - { name: KEYSQUID_MAX_REVOKES_PER_HOUR, value: {{ .maxRevokesPerHour | quote }} }
+            {{- end }}
+            {{- if hasKey . "maxWritesPerHour" }}
+            - { name: KEYSQUID_MAX_WRITES_PER_HOUR, value: {{ .maxWritesPerHour | quote }} }
+            {{- end }}
+            {{- if hasKey . "cooldownMinutes" }}
+            - { name: KEYSQUID_BREAKER_COOLDOWN_MIN, value: {{ .cooldownMinutes | quote }} }
+            {{- end }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            {{- if .Values.api.enabled }}
+            - { name: api, containerPort: {{ .Values.api.port }}, protocol: TCP }
+            {{- end }}
+            - { name: health, containerPort: {{ .Values.health.port }}, protocol: TCP }
+          livenessProbe:
+            httpGet: { path: /, port: health }
+            periodSeconds: 60
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /, port: health }
+            periodSeconds: 15
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+            {{- if and .Values.api.enabled .Values.api.tlsSecret }}
+            - { name: tls, mountPath: /etc/keysquid/tls, readOnly: true }
+            {{- end }}
+            {{- if .Values.gatewayConfigSecret }}
+            - { name: gateway, mountPath: /etc/keysquid/gateway, readOnly: true }
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 16Mi }
+        {{- if and .Values.api.enabled .Values.api.tlsSecret }}
+        - name: tls
+          secret: { secretName: {{ .Values.api.tlsSecret }}, defaultMode: 0400 }
+        {{- end }}
+        {{- if .Values.gatewayConfigSecret }}
+        - name: gateway
+          secret:
+            secretName: {{ .Values.gatewayConfigSecret }}
+            defaultMode: 0400
+            items: [{ key: gateway.json, path: gateway.json }]
+        {{- end }}
+        {{- if not .Values.persistence.enabled }}
+        - name: data
+          emptyDir: {}
+        {{- else if .Values.persistence.existingClaim }}
+        - name: data
+          persistentVolumeClaim: { claimName: {{ .Values.persistence.existingClaim }} }
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  {{- if and .Values.persistence.enabled (not .Values.persistence.existingClaim) }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          {{- include "keysquid-agent.selectorLabels" . | nindent 10 }}
+      spec:
+        accessModes:
+          {{- toYaml .Values.persistence.accessModes | nindent 10 }}
+        {{- with .Values.persistence.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.persistence.size }}
+  {{- end }}

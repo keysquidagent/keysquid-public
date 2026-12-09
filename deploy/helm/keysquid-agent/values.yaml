@@ -1,0 +1,120 @@
+# -- Image. Set `digest` (sha256:...) after `cosign verify`; it takes precedence over `tag`.
+image:
+  repository: ghcr.io/keysquidagent/agent
+  tag: ""            # defaults to .Chart.AppVersion
+  digest: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# -- REQUIRED: an existing Secret whose keys become environment variables (envFrom).
+# It must contain KEYSQUID_AGENT_TOKEN. It may also hold KEYSQUID_PRIVATE_KEY, VAULT_TOKEN, etc.
+# Create it with External Secrets / the CSI driver / sealed-secrets rather than committing it.
+existingSecret: ""
+
+# -- Keysquid control plane URL (KEYSQUID_URL).
+controlPlaneUrl: https://keysquid.com
+
+# -- Wrap the agent's private key with your KMS (KEYSQUID_KEY_WRAP), e.g.
+# aws-kms:alias/keysquid-agent | gcp-kms:projects/p/locations/global/keyRings/r/cryptoKeys/k |
+# azure-kv:https://kv.vault.azure.net/keys/keysquid-agent | vault-transit:https://vault:8200/transit/keysquid-agent
+# Strongly recommended: without it the key is stored in plaintext on the volume.
+keyWrap: ""
+
+# -- Passkeys (kwk1...) whose approval this agent requires (KEYSQUID_APPROVERS).
+approvers: []
+
+# -- Allowlist of write destinations (KEYSQUID_ALLOW), e.g. ["railway:projectId=abc", "vercel:projectId=prj_123"].
+allowlist: []
+
+# -- Circuit breaker overrides (unset = agent defaults; 0 disables a limit).
+circuitBreaker: {}
+#  maxCreatesPerHour: 60
+#  maxRevokesPerHour: 120
+#  maxWritesPerHour: 240
+#  cooldownMinutes: 60
+
+# -- Extra environment variables (list of EnvVar).
+extraEnv: []
+
+# -- Secrets API + key gateway (one listener). The Service is always ClusterIP.
+api:
+  enabled: true
+  port: 8787
+  service:
+    type: ClusterIP
+    port: 8787
+    annotations: {}
+  # -- Serve HTTPS: name of a kubernetes.io/tls Secret (tls.crt / tls.key), e.g. from cert-manager.
+  tlsSecret: ""
+  # -- Trust X-Forwarded-For (only behind a proxy you control).
+  trustProxy: false
+
+# -- Key gateway routes: name of a Secret with a `gateway.json` key (KEYSQUID_GATEWAY_FILE).
+gatewayConfigSecret: ""
+
+health:
+  port: 8080
+
+serviceAccount:
+  create: true
+  name: ""
+  # -- e.g. eks.amazonaws.com/role-arn (IRSA), iam.gke.io/gcp-service-account (GKE WI),
+  # azure.workload.identity/client-id (Azure WI). Grant that identity Encrypt/Decrypt on ONE key only.
+  annotations: {}
+  # -- The agent doesn't call the Kubernetes API. Workload identity (IRSA, GKE, Azure) mounts its own projected token.
+  automountServiceAccountToken: false
+
+# -- Extra pod labels, e.g. azure.workload.identity/use: "true".
+podLabels: {}
+podAnnotations: {}
+
+persistence:
+  enabled: true
+  # -- Use an existing PVC instead of a volumeClaimTemplate.
+  existingClaim: ""
+  storageClass: ""
+  accessModes: [ReadWriteOnce]
+  size: 64Mi
+
+networkPolicy:
+  enabled: true
+  # -- Who may call the API port. Default: pods labelled keysquid-client=true in this namespace.
+  # Add a namespaceSelector peer to admit the operator or apps in other namespaces.
+  ingressFrom:
+    - podSelector:
+        matchLabels:
+          keysquid-client: "true"
+  egress:
+    # -- DNS to any resolver (narrow with dnsTo if you like).
+    dns: true
+    dnsTo: []
+    # -- Outbound HTTPS (Keysquid control plane, KMS, provider APIs). Narrow with httpsTo (list of NetworkPolicyPeer).
+    https: true
+    httpsTo: []
+    extra: []
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    memory: 256Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+priorityClassName: ""

@@ -1,0 +1,72 @@
+# Hardened Keysquid agent on Kubernetes. Secrets come from a Kubernetes Secret
+# (better: External Secrets / CSI driver), the key is wrapped by your cloud
+# KMS through workload identity (IRSA / GKE Workload Identity / Azure WI),
+# and a NetworkPolicy limits it to DNS + outbound HTTPS.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: keysquid-agent
+  # annotations:
+  #   eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/keysquid-agent-kms   # kms:Encrypt/Decrypt on one key only
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: keysquid-agent
+spec:
+  serviceName: keysquid-agent
+  replicas: 1
+  selector: { matchLabels: { app: keysquid-agent } }
+  template:
+    metadata:
+      labels: { app: keysquid-agent }
+    spec:
+      serviceAccountName: keysquid-agent
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: agent
+          image: ghcr.io/keysquidagent/agent:0.5.1@sha256:7c40a65525bca81daaf9025cc1f145244f2d2acee1d0cb2b7d7364bcca4014b2   # pin by @sha256 digest after `cosign verify`
+          envFrom: [{ secretRef: { name: keysquid-agent } }]
+          env:
+            - { name: KEYSQUID_GATEWAY_HOST, value: "0.0.0.0" }
+            - { name: KEYSQUID_HEALTH_PORT, value: "8080" }
+            - { name: KEYSQUID_HEALTH_HOST, value: "0.0.0.0" }
+          ports:
+            - { name: gateway, containerPort: 8787 }
+          livenessProbe: { httpGet: { path: /, port: 8080 }, periodSeconds: 60 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: { medium: Memory, sizeLimit: 16Mi } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 64Mi } } }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: keysquid-agent
+spec:
+  podSelector: { matchLabels: { app: keysquid-agent } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    # Only pods labelled keysquid-gateway-client=true may call the key gateway.
+    - from: [{ podSelector: { matchLabels: { keysquid-gateway-client: "true" } } }]
+      ports: [{ port: 8787 }]
+  egress:
+    - ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    - ports: [{ port: 443, protocol: TCP }]

@@ -1,0 +1,20 @@
+name: Keysquid secret scan
+description: Fails the build when API keys, tokens or passwords are found. Values are never printed in full.
+branding:
+  icon: shield
+  color: gray-dark
+inputs:
+  path:
+    description: Folder to scan
+    default: "."
+  version:
+    description: keysquid CLI version from npm
+    default: "latest"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      with:
+        node-version: 22
+    - shell: bash
+      run: npx --yes "keysquid@${{ inputs.version }}" scan "${{ inputs.path }}"

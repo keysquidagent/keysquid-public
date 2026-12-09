@@ -1,0 +1,20 @@
+# "Deploy to Render" blueprint for the Keysquid agent.
+# Button: https://render.com/deploy?repo=<this repository's URL>
+# Render prompts once for KEYSQUID_ENROLL: paste the single-use setup code from Keysquid.
+services:
+  - type: worker
+    name: keysquid-agent
+    runtime: image
+    image:
+      url: ghcr.io/keysquidagent/agent:0.5.1@sha256:7c40a65525bca81daaf9025cc1f145244f2d2acee1d0cb2b7d7364bcca4014b2
+    plan: starter            # a persistent disk needs a paid instance type
+    numInstances: 1
+    envVars:
+      - key: KEYSQUID_URL
+        value: https://keysquid.com
+      - key: KEYSQUID_ENROLL
+        sync: false          # prompted at deploy time, never stored in this file
+    disk:
+      name: keysquid-agent-data
+      mountPath: /data       # the agent's private key and token live here; without it the agent re-keys on restart
+      sizeGB: 1

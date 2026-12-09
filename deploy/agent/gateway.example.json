@@ -1,0 +1,20 @@
+{
+  "routes": [
+    {
+      "name": "openai",
+      "provider": "openai",
+      "secret": "00000000-0000-0000-0000-000000000000",
+      "clients": ["api", "worker"],
+      "allow": ["POST /v1/chat/completions", "POST /v1/responses", "POST /v1/embeddings", "GET /v1/models"],
+      "rpm": 600
+    },
+    {
+      "name": "stripe",
+      "provider": "stripe",
+      "secret": "00000000-0000-0000-0000-000000000001",
+      "clients": ["billing"],
+      "allow": ["GET /v1/customers", "GET /v1/customers/*", "POST /v1/payment_intents", "GET /v1/payment_intents/*"],
+      "rpm": 120
+    }
+  ]
+}

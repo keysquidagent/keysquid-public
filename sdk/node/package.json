@@ -1,0 +1,25 @@
+{
+  "name": "@keysquid/sdk",
+  "version": "0.1.0",
+  "description": "Node.js SDK for Keysquid's secrets manager: read and write secrets through your Keysquid agent.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": ["dist", "README.md"],
+  "engines": { "node": ">=18.17" },
+  "sideEffects": false,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "vitest run --config vitest.config.ts"
+  },
+  "dependencies": {}
+}

@@ -1,0 +1,26 @@
+keysquid-operator is running in {{ .Release.Namespace }}, watching {{ if .Values.watchNamespaces }}{{ join ", " .Values.watchNamespaces }}{{ else }}all namespaces{{ end }}.
+
+Create a KeysquidSecret:
+
+  apiVersion: secrets.keysquid.com/v1alpha1
+  kind: KeysquidSecret
+  metadata: { name: api, namespace: my-app }
+  spec:
+    agentUrl: https://keysquid-agent.keysquid.svc:8787
+    project: backend
+    env: prod
+    auth:
+      kubernetes: { clientId: "<identity client id>", serviceAccountName: default }
+    managedSecret: { name: api-secrets }
+    rolloutRestart: [{ kind: Deployment, name: api }]
+
+For Kubernetes auth, configure the Keysquid identity with allowedAudience: {{ .Values.config.tokenAudience }}
+and pin allowedNamespaces / allowedNames to the workloads that may use it.
+{{- if not .Values.config.allowedAgentUrls }}
+
+TIP: set config.allowedAgentUrls so KeysquidSecrets can only talk to your agent.
+{{- end }}
+{{- if .Values.config.allowCrossNamespace }}
+
+WARNING: config.allowCrossNamespace is on: a KeysquidSecret can read credentials and write Secrets in other namespaces.
+{{- end }}

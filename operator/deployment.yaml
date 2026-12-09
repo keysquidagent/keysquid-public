@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keysquid-operator
+  namespace: keysquid
+  labels: { app.kubernetes.io/name: keysquid-operator }
+spec:
+  # One replica: the operator has no leader election. Recreate avoids two running during a rollout.
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app.kubernetes.io/name: keysquid-operator }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: keysquid-operator }
+    spec:
+      serviceAccountName: keysquid-operator
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: operator
+          image: ghcr.io/keysquid/operator:0.1.0   # pin by @sha256 digest after `cosign verify`
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: KEYSQUID_OPERATOR_TOKEN_AUDIENCE, value: keysquid }
+            # - { name: KEYSQUID_OPERATOR_WATCH_NAMESPACES, value: "team-a,team-b" }
+            # - { name: KEYSQUID_OPERATOR_ALLOWED_AGENT_URLS, value: "https://keysquid-agent.keysquid.svc:8787" }
+            # - { name: NODE_EXTRA_CA_CERTS, value: /etc/keysquid/agent-ca/ca.crt }   # private CA for the agent
+          ports:
+            - { name: health, containerPort: 8081 }
+          livenessProbe: { httpGet: { path: /healthz, port: health }, periodSeconds: 30 }
+          readinessProbe: { httpGet: { path: /readyz, port: health }, periodSeconds: 10 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 192Mi }

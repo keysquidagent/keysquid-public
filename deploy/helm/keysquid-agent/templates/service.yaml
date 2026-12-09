@@ -1,0 +1,40 @@
+{{- if .Values.api.enabled }}
+{{- if ne .Values.api.service.type "ClusterIP" }}
+{{- fail "api.service.type must be ClusterIP: the agent's API must not be exposed outside the cluster" }}
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "keysquid-agent.fullname" . }}
+  labels:
+    {{- include "keysquid-agent.labels" . | nindent 4 }}
+  {{- with .Values.api.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "keysquid-agent.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: api
+      port: {{ .Values.api.service.port }}
+      targetPort: api
+      protocol: TCP
+{{- end }}
+---
+# Headless service for the StatefulSet's stable identity.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "keysquid-agent.fullname" . }}-headless
+  labels:
+    {{- include "keysquid-agent.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "keysquid-agent.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: health
+      port: {{ .Values.health.port }}
+      targetPort: health

@@ -1,0 +1,89 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "keysquid-operator.fullname" . }}
+  labels:
+    {{- include "keysquid-operator.labels" . | nindent 4 }}
+spec:
+  # No leader election: exactly one replica, never two during a rollout.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "keysquid-operator.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "keysquid-operator.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "keysquid-operator.serviceAccountName" . }}
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: operator
+          image: {{ include "keysquid-operator.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - { name: KEYSQUID_OPERATOR_WATCH_NAMESPACES, value: {{ join "," .Values.watchNamespaces | quote }} }
+            - { name: KEYSQUID_OPERATOR_TOKEN_AUDIENCE, value: {{ .Values.config.tokenAudience | quote }} }
+            - { name: KEYSQUID_OPERATOR_TOKEN_TTL_SECONDS, value: {{ .Values.config.tokenTtlSeconds | quote }} }
+            - { name: KEYSQUID_OPERATOR_ALLOW_CROSS_NAMESPACE, value: {{ .Values.config.allowCrossNamespace | quote }} }
+            - { name: KEYSQUID_OPERATOR_ALLOWED_AGENT_URLS, value: {{ join "," .Values.config.allowedAgentUrls | quote }} }
+            - { name: KEYSQUID_OPERATOR_DEFAULT_RESYNC_SECONDS, value: {{ .Values.config.defaultResyncSeconds | quote }} }
+            - { name: KEYSQUID_OPERATOR_CONCURRENCY, value: {{ .Values.config.concurrency | quote }} }
+            - { name: KEYSQUID_OPERATOR_LOG_LEVEL, value: {{ .Values.config.logLevel | quote }} }
+            - { name: KEYSQUID_OPERATOR_HEALTH_PORT, value: {{ .Values.healthPort | quote }} }
+            {{- if .Values.agentCaConfigMap }}
+            - { name: NODE_EXTRA_CA_CERTS, value: /etc/keysquid/agent-ca/ca.crt }
+            {{- end }}
+          ports:
+            - { name: health, containerPort: {{ .Values.healthPort }}, protocol: TCP }
+          livenessProbe:
+            httpGet: { path: /healthz, port: health }
+            periodSeconds: 30
+          readinessProbe:
+            httpGet: { path: /readyz, port: health }
+            periodSeconds: 10
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          {{- if .Values.agentCaConfigMap }}
+          volumeMounts:
+            - { name: agent-ca, mountPath: /etc/keysquid/agent-ca, readOnly: true }
+          {{- end }}
+      {{- if .Values.agentCaConfigMap }}
+      volumes:
+        - name: agent-ca
+          configMap:
+            name: {{ .Values.agentCaConfigMap }}
+            items: [{ key: ca.crt, path: ca.crt }]
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
