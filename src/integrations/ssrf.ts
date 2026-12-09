@@ -36,6 +36,9 @@ export function isPublicIp(ip: string): boolean {
       return isPublicIp(`${a >> 8}.${a & 255}.${b >> 8}.${b & 255}`);
     }
     if (x.startsWith("64:ff9b:") || x.startsWith("2001:db8") || x.startsWith("100::")) return false;
+    // Site-local (fec0::/10), 6to4 (2002::/16), Teredo (2001:0::/32) and IPv4-compatible (::a.b.c.d) forms
+    // can all carry or reach an internal IPv4 address: never public for this purpose.
+    if (/^fe[c-f]/.test(x) || x.startsWith("2002:") || /^2001:0*:/.test(x) || /^::(\d+\.\d+\.\d+\.\d+|[0-9a-f]{1,4}:[0-9a-f]{1,4})$/.test(x)) return false;
     return true;
   }
   return false;

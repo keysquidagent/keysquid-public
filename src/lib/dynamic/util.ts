@@ -271,7 +271,7 @@ export function openForRevoke(secret: string, leaseId: string, sealed: string): 
   const [v, iv, ct, tag] = sealed.split(".");
   if (v !== "v1" || !iv || !ct || !tag) return null;
   try {
-    const d = createDecipheriv("aes-256-gcm", revokeKey(secret, leaseId), Buffer.from(iv, "base64url"));
+    const d = createDecipheriv("aes-256-gcm", revokeKey(secret, leaseId), Buffer.from(iv, "base64url"), { authTagLength: 16 });
     d.setAuthTag(Buffer.from(tag, "base64url"));
     return Buffer.concat([d.update(Buffer.from(ct, "base64url")), d.final()]).toString("utf8");
   } catch {

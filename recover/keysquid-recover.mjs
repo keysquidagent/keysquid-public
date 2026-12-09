@@ -166,7 +166,7 @@ export function hpkeOpen(skR, encap, info, aad, ct) {
   const secret = lExtract(HPKE, ss, "secret", E);
   const key = lExpand(HPKE, secret, "key", ctx, 32);
   const nonce = lExpand(HPKE, secret, "base_nonce", ctx, 12);
-  const d = createDecipheriv("aes-256-gcm", key, nonce);
+  const d = createDecipheriv("aes-256-gcm", key, nonce, { authTagLength: 16 });
   d.setAAD(aad);
   d.setAuthTag(ct.subarray(ct.length - 16));
   return Buffer.concat([d.update(ct.subarray(0, ct.length - 16)), d.final()]);
@@ -201,7 +201,7 @@ export function openSealed(keys, sealedB64u, context) {
   const ephPub = buf.subarray(9, 41);
   const shared = diffieHellman({ privateKey: xPriv(k.priv), publicKey: xPub(ephPub) });
   const key = Buffer.from(hkdfSync("sha256", shared, Buffer.concat([ephPub, xPubOf(k.priv)]), enc("keywheel/vault/v1"), 32));
-  const d = createDecipheriv("aes-256-gcm", key, buf.subarray(41, 53));
+  const d = createDecipheriv("aes-256-gcm", key, buf.subarray(41, 53), { authTagLength: 16 });
   d.setAAD(enc(context));
   d.setAuthTag(buf.subarray(53, 69));
   return Buffer.concat([d.update(buf.subarray(69)), d.final()]).toString("utf8");

@@ -222,7 +222,7 @@ function openPq3(keys: VaultPrivateKey[], buf: Buffer, context: string): string 
   secretKey.fill(0);
   const key = deriveKeyPq3(ssX, ssK, ephPub, k.raw, kemCt, kemPub);
   try {
-    const decipher = createDecipheriv("aes-256-gcm", key, iv);
+    const decipher = createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
     decipher.setAAD(Buffer.from(context, "utf8"));
     decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(ct), decipher.final()]).toString("utf8");
@@ -306,7 +306,7 @@ function openPq(keys: VaultPrivateKey[], buf: Buffer, context: string): string {
   secretKey.fill(0);
   const key = deriveKeyPq(ssX, ssK, ephPub, k.raw, kemCt);
   try {
-    const decipher = createDecipheriv("aes-256-gcm", key, iv);
+    const decipher = createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
     decipher.setAAD(Buffer.from(context, "utf8"));
     decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(ct), decipher.final()]).toString("utf8");
@@ -350,7 +350,7 @@ export function open(keys: VaultPrivateKey[], sealed: string, context: string): 
   const shared = diffieHellman({ privateKey: k.priv, publicKey: ephKey });
   const key = deriveKey(shared, ephPub, k.raw);
   try {
-    const decipher = createDecipheriv("aes-256-gcm", key, iv);
+    const decipher = createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
     decipher.setAAD(Buffer.from(context, "utf8"));
     decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(ct), decipher.final()]).toString("utf8");

@@ -28,7 +28,7 @@ export function encryptApp(plaintext: string, context: string): string {
 
 export function decryptApp(sealed: string, context: string): string {
   const buf = Buffer.from(sealed, "base64url");
-  const d = createDecipheriv("aes-256-gcm", appKey(), buf.subarray(0, 12));
+  const d = createDecipheriv("aes-256-gcm", appKey(), buf.subarray(0, 12), { authTagLength: 16 });
   d.setAAD(Buffer.from(context));
   d.setAuthTag(buf.subarray(12, 28));
   return Buffer.concat([d.update(buf.subarray(28)), d.final()]).toString("utf8");
