@@ -1,0 +1,31 @@
+name: Package check by Keysquid
+description: Finds packages with known holes and malware in your lock files and prepares the fix as a pull request. Runs in your own GitHub Actions; only names and versions of packages are looked up, at OSV.dev. Your code never goes to Keysquid.
+branding:
+  icon: package
+  color: gray-dark
+inputs:
+  keysquid-leak-key:
+    description: Optional Keysquid report key (ksl_…). With it, the list also shows on Company check in your workspace.
+    required: false
+  min-severity:
+    description: What counts as unsafe (critical, high, medium or low). Malware always counts.
+    default: high
+  fix:
+    description: Prepare a pull request with safer versions ("true" or "false")
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      with:
+        node-version: 22
+    - shell: bash
+      env:
+        KEYSQUID_LEAK_KEY: ${{ inputs.keysquid-leak-key }}
+        GITHUB_TOKEN: ${{ github.token }}
+        KS_MIN: ${{ inputs.min-severity }}
+        KS_FIX: ${{ inputs.fix }}
+      run: |
+        args=(packages --post --min-severity "$KS_MIN")
+        if [ "$KS_FIX" = "true" ]; then args+=(--fix); fi
+        node "$GITHUB_ACTION_PATH/../lib/keysquid.mjs" "${args[@]}"

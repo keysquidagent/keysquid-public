@@ -1,0 +1,55 @@
+name: Squidbot by Keysquid
+description: Squidbot, AI code review for pull requests, focused on security holes, leaked keys and real bugs. Runs in your CI with your own model key; your code never goes to Keysquid.
+branding:
+  icon: shield
+  color: gray-dark
+inputs:
+  anthropic-api-key:
+    description: Your Anthropic API key (store it as a repository secret)
+    required: false
+  openai-api-key:
+    description: Your OpenAI API key. With both keys, a model from the other provider double-checks every finding.
+    required: false
+  keysquid-leak-key:
+    description: Optional Keysquid report key (ksl_…) to send leaked keys and review counts to your workspace
+    required: false
+  min-severity:
+    description: Lowest severity to comment on inline (critical, high, medium or low)
+    default: medium
+  max-comments:
+    description: Most inline comments per run (critical findings always post)
+    default: "8"
+  fail-on:
+    description: Fail the check when a finding this bad or worse remains (critical, high, medium, low or none)
+    default: critical
+  max-tokens:
+    description: Token budget for one review
+    default: "1500000"
+  model:
+    description: Main model (leave empty for the default)
+    default: ""
+  version:
+    description: keysquid CLI version. "bundled" is the one that comes with this action; a number or "latest" comes from npm.
+    default: bundled
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      with:
+        node-version: 22
+    - shell: bash
+      env:
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        OPENAI_API_KEY: ${{ inputs.openai-api-key }}
+        KEYSQUID_LEAK_KEY: ${{ inputs.keysquid-leak-key }}
+        GITHUB_TOKEN: ${{ github.token }}
+        KS_MIN: ${{ inputs.min-severity }}
+        KS_MAX: ${{ inputs.max-comments }}
+        KS_FAIL: ${{ inputs.fail-on }}
+        KS_TOKENS: ${{ inputs.max-tokens }}
+        KS_MODEL: ${{ inputs.model }}
+        KS_VERSION: ${{ inputs.version }}
+      run: |
+        args=(review --post --min-severity "$KS_MIN" --max-comments "$KS_MAX" --fail-on "$KS_FAIL" --max-tokens "$KS_TOKENS")
+        if [ -n "$KS_MODEL" ]; then args+=(--model "$KS_MODEL"); fi
+        if [ "$KS_VERSION" = "bundled" ]; then node "$GITHUB_ACTION_PATH/../lib/keysquid.mjs" "${args[@]}"; else npx --yes "keysquid@${KS_VERSION}" "${args[@]}"; fi

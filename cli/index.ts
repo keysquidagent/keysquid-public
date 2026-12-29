@@ -16,6 +16,8 @@
  *   keysquid scan install-hook                           add a git pre-commit hook
  *   keysquid scan --history | --ai-configs | --machine   scan git history, AI tool configs, this computer
  *   keysquid scan --report                               send findings (metadata only) to Keysquid to match and rotate
+ *   keysquid review [--base main] [--post]               AI code review (your own model key; secrets redacted first)
+ *   keysquid packages [--fix] [--post]                   find unsafe packages and move to safe versions (lock files only)
  *   keysquid import --from dotenv|infisical|doppler|vault  migrate secrets into Keysquid (through your agent)
  *   keysquid agent-vault run --bundle NAME [--ttl 60] [--label claude] -- claude
  *                                                       run an AI agent that can call the bundle's APIs and
@@ -34,8 +36,10 @@ import { join, relative, resolve } from "node:path";
 import { scanText, type Finding } from "../src/lib/scan/rules";
 import { parseDotenv } from "../src/lib/secrets/dotenv";
 import { resolveOpRefs } from "../src/lib/secrets/op-refs";
+import { REVIEW_HELP, runReview } from "./review";
+import { PACKAGES_HELP, runPackages } from "./packages";
 
-export const CLI_VERSION = "0.2.0";
+export const CLI_VERSION = "0.3.0";
 
 type Config = { url?: string; clientId?: string; clientSecret?: string; token?: string };
 type RepoConfig = { project?: string; env?: string; path?: string };
@@ -248,6 +252,18 @@ async function main() {
       }
       die(`unknown subcommand: secrets ${sub}`);
     }
+    case "review": {
+      if (flags.help || pos[0] === "help") { process.stdout.write(`${REVIEW_HELP}\n`); return; }
+      let code = 0;
+      try { code = await runReview(flags); } catch (e) { die((e as Error).message); }
+      process.exit(code);
+    }
+    case "packages": {
+      if (flags.help || pos[0] === "help") { process.stdout.write(PACKAGES_HELP); return; }
+      let code = 0;
+      try { code = await runPackages(flags); } catch (e) { die((e as Error).message); }
+      process.exit(code);
+    }
     case "scan": {
       if (flags.help || flags.h || pos[0] === "help") {
         process.stdout.write(SCAN_HELP);
@@ -453,6 +469,8 @@ Commands
   scan [dir]               Find API keys and passwords in files (no account needed)
   scan --staged            Check only what you're about to commit
   scan install-hook        Block commits that contain keys (git pre-commit hook)
+  review                   AI code review of this branch: security holes, leaked keys, real bugs
+  packages                 Find packages with known holes; --fix moves to safe versions
   login                    Connect this computer to your Keysquid agent
   run -- <command>         Run a command with your secrets as environment variables
   export                   Print secrets for one environment
@@ -460,7 +478,7 @@ Commands
   import                   Bring a .env file into Keysquid
   version                  Show the version
 
-Run "keysquid scan --help" for scanner options. Docs: https://keysquid.com/docs
+Run "keysquid scan --help", "keysquid packages --help" or "keysquid review --help" for options. Docs: https://keysquid.com/docs
 `;
 
 const SCAN_HELP = `keysquid scan: find API keys, tokens and passwords before they reach GitHub.

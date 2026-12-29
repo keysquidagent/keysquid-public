@@ -19,15 +19,15 @@ This repository holds everything that runs on your side, so you can read exactly
 | --- | --- |
 | [`agent/`](agent/) | The agent: holds the only key that can open your secrets; mints, verifies, writes and revokes keys; checks passkey approvals; runs Agent Vault and privileged-access sessions |
 | [`src/`](src/) | The code the agent, CLI and MCP server share: encryption, provider and platform integrations, rotation engine, PKI, KMS, dynamic secrets |
-| [`cli/`](cli/) | The `keysquid` CLI: run commands with secrets, scan for leaked keys, Agent Vault |
+| [`cli/`](cli/) | The `keysquid` CLI: run commands with secrets, scan for leaked keys, review code, check packages, check a cloud account, Agent Vault |
 | [`mcp/`](mcp/) | The MCP server: lets Claude, ChatGPT, Cursor and other AI tools work with your keys without ever seeing a value |
-| [`extension/`](extension/) | The browser extension for the password manager (in store review) |
+| [`extension/`](extension/) | The browser extension for the password manager, for Chrome, Edge, Brave and Firefox |
 | [`sdk/`](sdk/) | SDKs for Node.js, Python and Go |
 | [`operator/`](operator/) | Kubernetes operator: syncs secrets into Kubernetes Secrets |
 | [`terraform/`](terraform/) | Terraform provider |
 | [`deploy/`](deploy/) | Deploy templates for Docker, Railway, Render, Fly.io and Kubernetes (Helm) |
 | [`recover/`](recover/) | Offline recovery tool: opens a backup with your recovery kit, without Keysquid |
-| [`actions/scan/`](actions/scan/) | GitHub Action that fails a build when a secret is committed |
+| [`actions/`](actions/) | GitHub Actions: [Squidbot](actions/review/) reviews every pull request, the [package check](actions/packages/) finds unsafe packages and prepares the fix, the [secret scan](actions/scan/) fails a build when a secret is committed. Squidbot and the package check run [`actions/lib/keysquid.mjs`](actions/lib/keysquid.mjs): the CLI from this repository, in one file |
 
 ---
 
